@@ -47,6 +47,9 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
+          # appimagetool needs desktop-file-validate.
+          sudo apt-get update -q
+          sudo apt-get install -yq desktop-file-utils
           mkdir -p ~/bin
           curl -fsSL -o ~/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
           chmod +x ~/bin/appimagetool

@@ -56,7 +56,7 @@ cd Ruby-Remote
    cargo build --release
    ```
 
-2. For the AppImage, put [appimagetool](https://github.com/AppImage/appimagetool/releases) in `PATH` and run:
+2. For the AppImage, install `desktop-file-utils`, put [appimagetool](https://github.com/AppImage/appimagetool/releases) in `PATH` and run:
 
    ```sh
    sh packaging/appimage.sh

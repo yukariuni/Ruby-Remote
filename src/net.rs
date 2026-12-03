@@ -172,6 +172,15 @@ impl Link {
         let _ = self.send(END, why.as_bytes());
         let _ = self.stream.shutdown(std::net::Shutdown::Write);
     }
+
+    /// Like `end`, when nobody reads this link any more. Closing with unread data (beats) resets the
+    /// connection, and the other side could lose the reason: read until it leaves, 2 s at most.
+    fn refuse(&self, why: &str) {
+        self.end(why);
+        let _ = self.stream.set_read_timeout(Some(Duration::from_secs(1)));
+        let until = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < until && matches!((&self.stream).read(&mut [0; 4096]), Ok(1..)) {}
+    }
 }
 
 pub struct Incoming {
@@ -473,15 +482,15 @@ impl Host {
         let from = format!("{} ({})", show_number(number), clean_name(part()));
         let (layout, password) = (part(), part());
         if !LAYOUTS.iter().any(|l| l.0 == layout) {
-            link.end("unknown keyboard layout");
+            link.refuse("unknown keyboard layout");
             return Ok(());
         }
         if !password.is_empty() && !self.password_ok(password) {
-            link.end("Wrong password.");
+            link.refuse("Wrong password.");
             return Ok(());
         }
         if self.busy.swap(true, Ordering::SeqCst) {
-            link.end("This PC is busy with another connection.");
+            link.refuse("This PC is busy with another connection.");
             return Ok(());
         }
         let result = if !password.is_empty() || self.accepted(&from, &link) {
@@ -491,14 +500,14 @@ impl Host {
                 serve(layout, incoming, outgoing)
             })
         } else {
-            link.end("The connection was declined.");
+            link.refuse("The connection was declined.");
             Ok(())
         };
         self.visitors.lock().unwrap().session = None;
         self.busy.store(false, Ordering::SeqCst);
         (self.changed)();
         if let Err(e) = &result {
-            link.end(&e.to_string());
+            link.refuse(&e.to_string());
         }
         result
     }
@@ -622,7 +631,7 @@ mod tests {
                 let mut data = vec![0; 200_000];
                 incoming.read_exact(&mut data).unwrap();
                 outgoing.write_all(&data).unwrap();
-                outgoing.0.end("done");
+                outgoing.0.refuse("done");
             }
         });
         assert!(greet(&viewer, address, number + 1).is_err());
