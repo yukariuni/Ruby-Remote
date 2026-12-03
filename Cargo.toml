@@ -1,0 +1,49 @@
+[package]
+name = "ruby-remote"
+version = "0.1.0"
+edition = "2024"
+description = "Control a PC on your local network with its 10-digit number"
+
+[workspace]
+
+[dependencies]
+argon2 = "0.6.0"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "persistence", "wayland", "x11"] }
+glow = "0.17"
+glutin = "0.32"
+glutin-winit = "0.5"
+if-addrs = "0.15.0"
+snow = "0.10.3"
+winit = "0.30"
+
+[target.'cfg(windows)'.dependencies]
+openh264 = "0.9"
+windows = { version = "0.62", features = [
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(unix)'.dependencies]
+memmap2 = "0.9"
+rustix = { version = "1", features = ["fs", "process"] }
+wayland-client = "0.31"
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+strip = true

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ruby Remote
+Comment=Control a PC on your local network
+Exec=ruby-remote
+Icon=ruby-remote
+Categories=Network;RemoteAccess;
+StartupWMClass=ruby-remote

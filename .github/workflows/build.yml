@@ -1,0 +1,75 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # nasm makes the video codec several times faster.
+      - run: |
+          choco install nasm innosetup -y --no-progress
+          "C:\Program Files\NASM" >> $env:GITHUB_PATH
+          "C:\Program Files (x86)\Inno Setup 6" >> $env:GITHUB_PATH
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - run: iscc packaging\windows.iss
+      - name: Install, then uninstall
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\RubyRemote"
+          Start-Process dist\RubyRemote-Setup.exe /VERYSILENT -Wait
+          if (-not (Test-Path "$dir\ruby-remote.exe")) { throw "not installed" }
+          Start-Process "$dir\unins000.exe" /VERYSILENT -Wait
+          Start-Sleep 3
+          if (Test-Path "$dir\ruby-remote.exe") { throw "not uninstalled" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/RubyRemote-Setup.exe
+          if-no-files-found: error
+
+  linux:
+    # An old system on purpose: the program then also runs on every newer one.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          mkdir -p ~/bin
+          curl -fsSL -o ~/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+          chmod +x ~/bin/appimagetool
+          PATH="$HOME/bin:$PATH" sh packaging/appimage.sh
+          # It must start: an unknown command answers and exits with 1.
+          dist/RubyRemote-x86_64.AppImage nothing 2>&1 | grep "unknown command"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/RubyRemote-x86_64.AppImage
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" RubyRemote-Setup.exe RubyRemote-x86_64.AppImage --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
